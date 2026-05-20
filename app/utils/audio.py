@@ -109,6 +109,36 @@ def _beep_fallback() -> None:
     threading.Thread(target=_do, daemon=True).start()
 
 
+def play_alert_sound() -> None:
+    """
+    Reproduce el sonido generico de alerta usando un archivo empaquetado.
+
+    Este camino es mas confiable que Tk.bell() en builds PyInstaller
+    windowed, donde el beep del sistema puede quedar silenciado.
+    """
+    try:
+        sound = _find_outbid_sound()
+        if ALERT_SOUND_WAV.exists() and sys.platform == "win32":
+            _play_wav_windows(ALERT_SOUND_WAV)
+            return
+
+        if sound and sound.suffix.lower() == ".mp3" and sys.platform == "win32":
+            threading.Thread(
+                target=_play_mp3_windows_with_fallback,
+                args=(sound, 1),
+                daemon=True,
+            ).start()
+            return
+
+        if sound:
+            _play_wav(sound)
+        else:
+            _beep_fallback()
+    except Exception:
+        # Nunca romper la UI por fallos de audio
+        _beep_fallback()
+
+
 def play_outbid_alert() -> None:
     """
     Reproduce la alerta de OUTBID (oferta propia superada).
@@ -120,11 +150,12 @@ def play_outbid_alert() -> None:
     4. doble-beep con winsound.Beep() en Windows
     """
     try:
-        sound = _find_outbid_sound()
         # En Windows priorizar WAV asincrono: es mas estable y no bloquea UI.
         if ALERT_SOUND_WAV.exists() and sys.platform == "win32":
             _play_wav_windows(ALERT_SOUND_WAV)
             return
+
+        sound = _find_outbid_sound()
 
         if sound and sound.suffix.lower() == ".mp3" and sys.platform == "win32":
             threading.Thread(

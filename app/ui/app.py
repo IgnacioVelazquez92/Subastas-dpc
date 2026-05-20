@@ -499,6 +499,7 @@ class App(ctk.CTk):
         menu.add_command(label="🔄 Actualizar", command=self.on_refresh_ui)
         menu.add_command(label="📊 Columnas", command=self.on_columns)
         menu.add_command(label="🪪 Proveedores", command=self.on_provider_aliases)
+        menu.add_command(label="Importar proveedores Excel", command=self.on_import_provider_aliases_excel)
         menu.add_separator()
         menu.add_command(label="Cabecera +", command=self._increase_header_height)
         menu.add_command(label="Cabecera -", command=self._decrease_header_height)
@@ -844,6 +845,21 @@ class App(ctk.CTk):
             if row and getattr(row, "mejor_id_proveedor", None):
                 suggested_provider_id = str(row.mejor_id_proveedor).strip()
         self.provider_alias_mgr.show_dialog(self, suggested_provider_id=suggested_provider_id)
+
+    def on_import_provider_aliases_excel(self) -> None:
+        """Importa el maestro de proveedores desde Excel."""
+        path = filedialog.askopenfilename(
+            filetypes=[("Excel", "*.xlsx")],
+            title="Importar proveedores",
+        )
+        if not path:
+            return
+        try:
+            imported = self.handles.runtime.import_provider_aliases_excel(file_path=path)
+            self.logger.log(f"Proveedores importados: {imported}")
+            messagebox.showinfo("Exito", f"Se importaron {imported} proveedores.")
+        except Exception as e:
+            messagebox.showerror("Error", f"No se pudo importar proveedores:\n{e}")
 
     def on_capture_current(self) -> None:
         """Envia comando al collector para capturar estado actual."""

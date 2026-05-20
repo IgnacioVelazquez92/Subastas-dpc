@@ -14,7 +14,7 @@ from app.core.alert_engine import RowStyle, SoundCue
 from app.ui.table_manager import TableManager
 from app.ui.formatters import DisplayValues
 from app.models.domain import UIRow
-from app.utils.audio import play_outbid_alert
+from app.utils.audio import play_alert_sound, play_outbid_alert
 
 
 class EventProcessor:
@@ -450,9 +450,12 @@ class EventProcessor:
         # Reproducir sonido genérico si corresponde
         if self.sound_enabled and sound != SoundCue.NONE.value and highlight:
             try:
-                self.bell()
+                play_alert_sound()
             except Exception:
-                pass
+                try:
+                    self.bell()
+                except Exception:
+                    pass
 
         return style
 

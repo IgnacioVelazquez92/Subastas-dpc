@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import argparse
+import time
 
 from app.db.database import Database
 from app.core.app_runtime import AppRuntime
 from app.ui.app import App
-from app.utils.audio import ensure_default_sound
+from app.utils.audio import ensure_default_sound, play_alert_sound
 from app.utils.app_paths import get_db_path, get_schema_path
 
 
@@ -58,7 +59,18 @@ def main():
         default=5,
         help="Concurrencia maxima de requests en HttpMonitor (default: 5, max: 30)",
     )
+    parser.add_argument(
+        "--test-sound",
+        action="store_true",
+        help="Reproduce el sonido de alerta y cierra la app. Util para validar builds.",
+    )
     args = parser.parse_args()
+
+    if args.test_sound:
+        ensure_default_sound()
+        play_alert_sound()
+        time.sleep(1.0)
+        return
 
     # Validar escenario solo en modo MOCK
     scenario_path = None

@@ -361,7 +361,14 @@ class HttpMonitor:
                         if proveedor_txt is not None and str(proveedor_txt).strip():
                             mejor_proveedor_txt = str(proveedor_txt).strip()
 
-                    sig = f"{mejor_txt}|{oferta_min_txt}|{mensaje}"
+                    sig = (
+                        str(mejor_txt or ""),
+                        str(oferta_min_txt or ""),
+                        str(mejor_id_proveedor or ""),
+                        str(mejor_proveedor_txt or ""),
+                        str(hora_ultima_oferta or ""),
+                        str(mensaje or ""),
+                    )
                     changed = last_sig.get(rid) != sig
                     last_sig[rid] = sig
 

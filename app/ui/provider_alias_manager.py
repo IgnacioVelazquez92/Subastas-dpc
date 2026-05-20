@@ -10,7 +10,7 @@ Responsabilidad unica:
 from __future__ import annotations
 
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 
 import customtkinter as ctk
 
@@ -193,6 +193,21 @@ class ProviderAliasManager:
                 id_var.set(str(suggested_provider_id).strip())
             id_entry.focus_set()
 
+        def _import_excel() -> None:
+            path = filedialog.askopenfilename(
+                filetypes=[("Excel", "*.xlsx")],
+                title="Importar proveedores",
+            )
+            if not path:
+                return
+            try:
+                imported = self.runtime.import_provider_aliases_excel(file_path=path)
+                self.log(f"Proveedores importados: {imported}")
+                _refresh_list()
+                messagebox.showinfo("Exito", f"Se importaron {imported} proveedores.")
+            except Exception as exc:
+                messagebox.showerror("Error", f"No se pudo importar proveedores:\n{exc}")
+
         def _on_select(_event=None) -> None:
             selection = tree.selection()
             if not selection:
@@ -208,6 +223,8 @@ class ProviderAliasManager:
         ctk.CTkButton(btns, text="Nuevo", command=_new, width=90).pack(side="left", padx=4)
         ctk.CTkButton(btns, text="Guardar", command=_save, width=90, fg_color="#2E7D32", hover_color="#27682B").pack(side="left", padx=4)
         ctk.CTkButton(btns, text="Eliminar", command=_delete, width=90, fg_color="#C62828", hover_color="#AD2020").pack(side="left", padx=4)
+
+        ctk.CTkButton(right, text="Importar Excel", command=_import_excel, width=240).pack(anchor="w", padx=16, pady=(10, 0))
 
         footer = ctk.CTkFrame(win, fg_color="#F5F5F5", corner_radius=0)
         footer.pack(fill="x", padx=0, pady=0)

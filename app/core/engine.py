@@ -132,6 +132,23 @@ class Engine:
         except Exception:
             return None
 
+    @staticmethod
+    def _market_change_signature(payload: dict, *, mejor_txt: str, oferta_min_txt: str, mensaje: str) -> tuple[str, ...]:
+        """
+        Firma de novedad de mercado.
+
+        Dos ofertas pueden conservar el mismo monto y aun asi ser novedades
+        distintas si cambia la hora o el proveedor lider.
+        """
+        return (
+            str(mejor_txt or ""),
+            str(oferta_min_txt or ""),
+            str(payload.get("mejor_id_proveedor") or ""),
+            str(payload.get("mejor_proveedor_txt") or ""),
+            str(payload.get("hora_ultima_oferta") or ""),
+            str(mensaje or ""),
+        )
+
     def _resolve_precio_ref_unitario(
         self,
         *,
@@ -468,7 +485,12 @@ class Engine:
             if self.control_q is not None:
                 self.control_q.put({"action": "BACKOFF", "seconds": float(self.base_poll_seconds)})
 
-        sig = f"{mejor_txt}|{oferta_min_txt}|{mensaje}"
+        sig = self._market_change_signature(
+            payload,
+            mejor_txt=mejor_txt,
+            oferta_min_txt=oferta_min_txt,
+            mensaje=mensaje,
+        )
         changed = self.last_sig_by_renglon_pk.get(renglon_pk) != sig
         self.last_sig_by_renglon_pk[renglon_pk] = sig
         prev_snapshot = self._prev_market_snapshot.get(renglon_pk)

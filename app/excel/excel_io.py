@@ -132,6 +132,36 @@ AUDIT_MONEY_COLS = {
     "NUEVO MINIMO VALOR",
 }
 
+PROVIDER_ID_HEADERS = {
+    "ID",
+    "ID PROVEEDOR",
+    "ID_PROVEEDOR",
+    "PROVEEDOR ID",
+    "ID PORTAL",
+    "ID PROVEEDOR PORTAL",
+}
+
+PROVIDER_ALIAS_HEADERS = {
+    "ALIAS",
+    "NOMBRE",
+    "NOMBRE PROVEEDOR",
+    "PROVEEDOR",
+    "EMPRESA",
+    "RAZON SOCIAL",
+    "RAZON SOCIAL NOMBRE",
+}
+
+PROVIDER_NOTES_HEADERS = {
+    "NOTAS",
+    "OBS",
+    "OBSERVACIONES",
+}
+
+PROVIDER_ACTIVE_HEADERS = {
+    "ACTIVO",
+    "HABILITADO",
+}
+
 # Se mantiene por referencia conceptual, no se usa para escribir fórmulas
 FORMULAS = {
     "COSTO UNIT USD": "=[@[COSTO UNIT ARS]]/[@[CONVERSIÓN USD]]",
@@ -154,6 +184,23 @@ def _normalize_header(name: str) -> str:
     text = text.replace("\u00a0", " ")
     text = " ".join(text.split())
     return text.upper()
+
+
+def _cell_to_text(value) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    return str(value).strip()
+
+
+def _provider_active_value(value) -> bool:
+    if value is None:
+        return True
+    text = _normalize_header(value)
+    if not text:
+        return True
+    return text not in {"0", "NO", "N", "FALSE", "FALSO", "INACTIVO"}
 
 
 def export_subasta_to_excel(*, rows: Iterable[dict], out_path: str) -> None:
@@ -263,6 +310,60 @@ def import_excel_to_rows(*, file_path: str) -> list[dict]:
                 row[name] = row_raw[name]
         
         rows.append(row)
+
+    return rows
+
+
+def import_provider_aliases_from_excel(*, file_path: str) -> list[dict]:
+    wb = load_workbook(file_path, data_only=True)
+    ws = wb.active
+
+    headers = [c.value for c in ws[1]]
+    header_index = {
+        _normalize_header(name): i for i, name in enumerate(headers) if name
+    }
+
+    id_col = next((h for h in PROVIDER_ID_HEADERS if h in header_index), None)
+    alias_col = next((h for h in PROVIDER_ALIAS_HEADERS if h in header_index), None)
+    notes_col = next((h for h in PROVIDER_NOTES_HEADERS if h in header_index), None)
+    active_col = next((h for h in PROVIDER_ACTIVE_HEADERS if h in header_index), None)
+
+    missing = []
+    if id_col is None:
+        missing.append("ID PROVEEDOR")
+    if alias_col is None:
+        missing.append("NOMBRE/ALIAS")
+    if missing:
+        raise ValueError(f"Faltan columnas requeridas: {missing}")
+
+    rows: list[dict] = []
+    for r in ws.iter_rows(min_row=2, values_only=True):
+        if all(v is None for v in r):
+            continue
+
+        provider_id = _cell_to_text(r[header_index[id_col]] if header_index[id_col] < len(r) else None)
+        alias = _cell_to_text(r[header_index[alias_col]] if header_index[alias_col] < len(r) else None)
+        if not provider_id and not alias:
+            continue
+        if not provider_id or not alias:
+            raise ValueError("Hay filas de proveedores con ID o nombre vacio")
+
+        notes = None
+        if notes_col is not None:
+            notes = _cell_to_text(r[header_index[notes_col]] if header_index[notes_col] < len(r) else None) or None
+
+        active = True
+        if active_col is not None:
+            active = _provider_active_value(r[header_index[active_col]] if header_index[active_col] < len(r) else None)
+
+        rows.append(
+            {
+                "id_proveedor": provider_id,
+                "alias": alias,
+                "notas": notes,
+                "activo": active,
+            }
+        )
 
     return rows
 

@@ -33,7 +33,12 @@ from app.db.database import Database
 from app.core.engine import Engine, EngineConfig
 from app.core.events import EventType, info
 from app.utils.time import now_iso
-from app.excel.excel_io import export_subasta_to_excel, export_audit_to_excel, import_excel_to_rows
+from app.excel.excel_io import (
+    export_subasta_to_excel,
+    export_audit_to_excel,
+    import_excel_to_rows,
+    import_provider_aliases_from_excel,
+)
 from app.collector.mock_collector import MockCollector
 from app.collector.playwright_collector import PlaywrightCollector
 
@@ -417,6 +422,17 @@ class AppRuntime:
 
     def delete_provider_alias(self, *, id_proveedor: str) -> None:
         self.db.delete_provider_alias(id_proveedor=id_proveedor)
+
+    def import_provider_aliases_excel(self, *, file_path: str) -> int:
+        rows = import_provider_aliases_from_excel(file_path=file_path)
+        for row in rows:
+            self.db.upsert_provider_alias(
+                id_proveedor=row["id_proveedor"],
+                alias=row["alias"],
+                notas=row.get("notas"),
+                activo=bool(row.get("activo", True)),
+            )
+        return len(rows)
 
     def start_collector(self) -> None:
         """
