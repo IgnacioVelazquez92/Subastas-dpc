@@ -72,6 +72,17 @@ def verificar_y_actualizar(
         if on_progress:
             on_progress(msg)
 
+    # ── Guardia: la autoactualización (.exe + updater.bat) solo existe en Windows
+    if sys.platform != "win32":
+        messagebox.showinfo(
+            "Actualización manual",
+            "La actualización automática solo está disponible en Windows.\n"
+            "Descarga la última versión desde GitHub Releases:\n"
+            "https://github.com/IgnacioVelazquez92/Subastas-dpc/releases/latest",
+            parent=parent,
+        )
+        return
+
     # ── Guardia: requests disponible ─────────────────────────────────────────
     if not _requests_ok:
         messagebox.showerror(

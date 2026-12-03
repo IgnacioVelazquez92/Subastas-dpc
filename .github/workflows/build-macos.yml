@@ -1,0 +1,56 @@
+name: Build macOS
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-14          # Apple Silicon (arm64)
+            arch: arm64
+          - runner: macos-15-intel    # Intel (x64)
+            arch: x64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          # requirements.txt esta en UTF-16 y trae pywin32-ctypes (solo Windows)
+          iconv -f UTF-16 -t UTF-8 requirements.txt | grep -vi "pywin32" > req-mac.txt
+          .venv/bin/pip install -r req-mac.txt
+          .venv/bin/playwright install chromium
+
+      - name: Build .app
+        run: .venv/bin/pyinstaller --clean MonitorSubastas-mac.spec
+
+      - name: Embeber Chromium y firmar (ad-hoc)
+        run: |
+          APP="dist/MonitorSubastas.app"
+          mkdir -p "$APP/Contents/Resources/playwright-browsers"
+          REV=$(.venv/bin/python -c "import json,playwright,pathlib;p=pathlib.Path(playwright.__file__).parent/'driver/package/browsers.json';print(next(b['revision'] for b in json.loads(p.read_text())['browsers'] if b['name']=='chromium'))")
+          cp -R "$HOME/Library/Caches/ms-playwright/chromium-$REV" "$APP/Contents/Resources/playwright-browsers/"
+          codesign --force --deep --sign - "$APP"
+          ditto -c -k --keepParent "$APP" "dist/MonitorSubastas-macos-${{ matrix.arch }}.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MonitorSubastas-macos-${{ matrix.arch }}
+          path: dist/MonitorSubastas-macos-${{ matrix.arch }}.zip
+
+      - name: Adjuntar al release (solo en tags)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/MonitorSubastas-macos-${{ matrix.arch }}.zip
